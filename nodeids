@@ -1,0 +1,7 @@
+[
+  "tests/test_app.py::test_api_musicgen_mocked_flow",
+  "tests/test_app.py::test_api_synth_generation_and_downloads",
+  "tests/test_app.py::test_audio_normalization_and_export",
+  "tests/test_app.py::test_procedural_synth_reproducible",
+  "tests/test_app.py::test_track_store_crud_and_cleanup"
+]

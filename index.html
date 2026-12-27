@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sonara — Local AI Music Studio</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-glow"></div>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">♪</div>
+        <div>
+          <h1>Sonara Studio</h1>
+          <p class="subtitle">Local CPU Text-to-Music Generator · WAV &amp; MP3</p>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <div id="cpu-badge" class="pill pill-neutral">CPU Mode</div>
+        <div id="mp3-badge" class="pill pill-neutral">Checking Audio...</div>
+        <div id="model-badge" class="pill pill-warn">Model: Checking...</div>
+        <button id="preload-btn" class="btn btn-secondary btn-sm" type="button">
+          Preload MusicGen
+        </button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <section class="panel composer-panel">
+        <div class="panel-header">
+          <h2>Compose from Text</h2>
+          <span class="hint">Describe genre, instruments, mood &amp; tempo</span>
+        </div>
+
+        <form id="generate-form" class="composer-form">
+          <div class="field">
+            <div class="label-row">
+              <label for="prompt-input">Music Prompt</label>
+              <span id="char-count" class="muted">0 / 500</span>
+            </div>
+            <textarea
+              id="prompt-input"
+              rows="3"
+              maxlength="500"
+              required
+              placeholder="e.g., Warm lo-fi hip hop beat with mellow Rhodes electric piano, vinyl crackle, and soft boom-bap drums at 84 bpm"
+            ></textarea>
+          </div>
+
+          <div class="presets-block">
+            <span class="presets-label">Quick Presets:</span>
+            <div id="presets-container" class="presets-grid"></div>
+          </div>
+
+          <div class="field">
+            <label>Generation Engine</label>
+            <div class="engine-grid">
+              <label class="engine-card">
+                <input type="radio" name="engine" value="musicgen" checked />
+                <div class="engine-content">
+                  <div class="engine-title">
+                    <span>MusicGen Small (Local AI)</span>
+                    <span class="tag tag-ai">Neural</span>
+                  </div>
+                  <p class="engine-desc">
+                    Hugging Face <code>facebook/musicgen-small</code> on local CPU. Rich AI audio (~30–90s/track; downloads ~2.3 GB first run).
+                  </p>
+                </div>
+              </label>
+
+              <label class="engine-card">
+                <input type="radio" name="engine" value="synth" />
+                <div class="engine-content">
+                  <div class="engine-title">
+                    <span>Instant CPU Synth</span>
+                    <span class="tag tag-fast">&lt;1s</span>
+                  </div>
+                  <p class="engine-desc">
+                    Zero-download polyphonic DSP synthesizer mapped to prompt mood, chord progression &amp; BPM.
+                  </p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="controls-grid">
+            <div class="control-item">
+              <div class="label-row">
+                <label for="duration-slider">Duration</label>
+                <span id="duration-value" class="mono">6s</span>
+              </div>
+              <input id="duration-slider" type="range" min="2" max="20" step="1" value="6" />
+              <small class="muted">4–8s recommended for fast CPU inference</small>
+            </div>
+
+            <div class="control-item">
+              <div class="label-row">
+                <label for="guidance-slider">Prompt Adherence</label>
+                <span id="guidance-value" class="mono">3.0</span>
+              </div>
+              <input id="guidance-slider" type="range" min="1.0" max="8.0" step="0.5" value="3.0" />
+              <small class="muted">Classifier-free guidance scale (MusicGen)</small>
+            </div>
+
+            <div class="control-item">
+              <div class="label-row">
+                <label for="temperature-slider">Creativity</label>
+                <span id="temperature-value" class="mono">1.0</span>
+              </div>
+              <input id="temperature-slider" type="range" min="0.4" max="1.6" step="0.1" value="1.0" />
+              <small class="muted">Sampling temperature (lower = safer)</small>
+            </div>
+
+            <div class="control-item">
+              <div class="label-row">
+                <label for="seed-input">Seed (Optional)</label>
+                <span class="muted">Reproducibility</span>
+              </div>
+              <input id="seed-input" type="number" min="0" max="2147483647" placeholder="Random" />
+              <label class="checkbox-row">
+                <input id="mp3-checkbox" type="checkbox" checked />
+                <span>Also export MP3</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button id="generate-btn" class="btn btn-primary" type="submit">
+              Generate Music
+            </button>
+          </div>
+        </form>
+
+        <div id="job-banner" class="job-banner hidden" role="status" aria-live="polite">
+          <div class="eq-bars" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div class="job-meta">
+            <div class="job-stage" id="job-stage">Starting job...</div>
+            <div class="job-sub" id="job-timer">Elapsed: 0.0s</div>
+          </div>
+        </div>
+
+        <div id="error-banner" class="error-banner hidden" role="alert"></div>
+      </section>
+
+      <section class="panel player-panel">
+        <div class="panel-header">
+          <h2>Studio Monitor</h2>
+          <span id="active-engine-pill" class="pill pill-neutral">No Track Selected</span>
+        </div>
+
+        <div id="player-empty" class="empty-state">
+          <div class="empty-icon">♫</div>
+          <p>Select a preset or write a prompt and click <strong>Generate Music</strong> to hear your track here.</p>
+        </div>
+
+        <div id="player-active" class="player-active hidden">
+          <h3 id="player-title" class="player-title"></h3>
+          <p id="player-prompt" class="player-prompt"></p>
+
+          <div class="waveform-wrap">
+            <canvas id="waveform-canvas" width="640" height="120"></canvas>
+          </div>
+
+          <audio id="audio-player" controls preload="metadata"></audio>
+
+          <div class="track-stats" id="player-stats"></div>
+
+          <div class="download-row">
+            <a id="download-wav" class="btn btn-secondary" href="#" download>Download WAV</a>
+            <a id="download-mp3" class="btn btn-secondary" href="#" download>Download MP3</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section class="panel library-panel">
+      <div class="panel-header">
+        <h2>Generated Library</h2>
+        <span id="library-count" class="muted">0 tracks</span>
+      </div>
+      <div id="library-list" class="library-list"></div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
